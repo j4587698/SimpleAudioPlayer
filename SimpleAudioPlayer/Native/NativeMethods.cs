@@ -95,6 +95,9 @@ public static unsafe partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "set_volume")]
     public static partial MaResult SetVolume(AudioContextHandle ctx, float volume);
 
+    [LibraryImport(LibraryName, EntryPoint = "audio_set_equalizer")]
+    internal static partial MaResult AudioSetEqualizer(AudioContextHandle ctx, uint enabled, float* gainsDb, uint bandCount);
+
     [LibraryImport(LibraryName, EntryPoint = "get_play_state")]
     public static partial PlayState GetPlayState(AudioContextHandle ctx);
 

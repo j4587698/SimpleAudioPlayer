@@ -73,6 +73,49 @@ public class AudioPlayer: IDisposable
         }
     }
 
+    public unsafe void SetEqualizer(bool enabled, ReadOnlySpan<float> gainsDb)
+    {
+        if (gainsDb.Length != AudioEqualizer.BandCount)
+        {
+            throw new ArgumentException($"Exactly {AudioEqualizer.BandCount} equalizer gains are required.", nameof(gainsDb));
+        }
+
+        for (var i = 0; i < gainsDb.Length; i++)
+        {
+            if (!float.IsFinite(gainsDb[i]) ||
+                gainsDb[i] < AudioEqualizer.MinimumGainDb ||
+                gainsDb[i] > AudioEqualizer.MaximumGainDb)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(gainsDb),
+                    $"Equalizer gains must be finite values between {AudioEqualizer.MinimumGainDb} and {AudioEqualizer.MaximumGainDb} dB.");
+            }
+        }
+
+        fixed (float* gains = gainsDb)
+        {
+            MaResult result;
+            try
+            {
+                result = NativeMethods.AudioSetEqualizer(_ctx, enabled ? 1u : 0u, gains, (uint)gainsDb.Length);
+            }
+            catch (EntryPointNotFoundException ex)
+            {
+                throw new NotSupportedException("The loaded native audio library does not support equalizer.", ex);
+            }
+
+            if (result == MaResult.MaNotImplemented)
+            {
+                throw new NotSupportedException("Equalizer processing is not supported by the current audio format.");
+            }
+
+            if (result != MaResult.MaSuccess)
+            {
+                throw new InvalidOperationException($"Failed to set equalizer: {result}");
+            }
+        }
+    }
+
     public double Time
     {
         get => GetTime();

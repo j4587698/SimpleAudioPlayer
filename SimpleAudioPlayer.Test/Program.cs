@@ -53,6 +53,8 @@ if (runRecordingSmoke)
 if (runPlaybackSmoke)
 {
     tests.Add(("player initializes extended device configuration", PlayerInitializesExtendedDeviceConfiguration));
+    tests.Add(("equalizer validates inputs and supported formats", EqualizerValidatesInputsAndSupportedFormats));
+    tests.Add(("native equalizer validates inputs", NativeEqualizerValidatesInputs));
 }
 
 var failed = 0;
@@ -186,6 +188,56 @@ static void PlayerInitializesExtendedDeviceConfiguration()
     });
 
     AssertEqual(PlayState.Stopped, player.GetPlayState());
+}
+
+static void EqualizerValidatesInputsAndSupportedFormats()
+{
+    using var player = new AudioPlayer();
+    player.SetEqualizer(true, [3f, 2f, 1f, 0f, 0f, 0f, -1f, -2f, -3f, 0f]);
+    player.SetEqualizer(true, [-12f, 12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f]);
+    player.SetEqualizer(false, new float[AudioEqualizer.BandCount]);
+    AssertThrows<ArgumentException>(() => player.SetEqualizer(false, new float[AudioEqualizer.BandCount - 1]));
+    AssertThrows<ArgumentException>(() => player.SetEqualizer(true, new float[AudioEqualizer.BandCount + 1]));
+
+    var invalidGains = new float[AudioEqualizer.BandCount];
+    foreach (var invalid in new[] { -13f, 13f, float.NaN, float.NegativeInfinity, float.PositiveInfinity })
+    {
+        invalidGains[0] = invalid;
+        AssertThrows<ArgumentOutOfRangeException>(() => player.SetEqualizer(true, invalidGains));
+    }
+
+    using var s16Player = new AudioPlayer(SampleFormat.S16);
+    s16Player.SetEqualizer(true, new float[AudioEqualizer.BandCount]);
+    s16Player.SetEqualizer(false, new float[AudioEqualizer.BandCount]);
+
+    using var s32Player = new AudioPlayer(SampleFormat.S32);
+    AssertThrows<NotSupportedException>(() => s32Player.SetEqualizer(true, new float[AudioEqualizer.BandCount]));
+    s32Player.SetEqualizer(false, new float[AudioEqualizer.BandCount]);
+}
+
+static void NativeEqualizerValidatesInputs()
+{
+    var gains = new float[AudioEqualizer.BandCount];
+    using var context = NativeMethods.AudioContextCreate();
+    var handle = context.DangerousGetHandle();
+    AssertEqual(MaResult.MaInvalidArgs, NativeEqualizer.Set(IntPtr.Zero, 1, gains, (uint)gains.Length));
+    AssertEqual(MaResult.MaInvalidArgs, NativeEqualizer.Set(handle, 1, null, (uint)gains.Length));
+    AssertEqual(MaResult.MaInvalidArgs, NativeEqualizer.Set(handle, 1, gains, 9));
+    AssertEqual(MaResult.MaInvalidArgs, NativeEqualizer.Set(handle, 2, gains, (uint)gains.Length));
+    AssertEqual(MaResult.MaDeviceNotInitialized, NativeEqualizer.Set(handle, 1, gains, (uint)gains.Length));
+
+    NativeMethods.StopCallback onStop = () => { };
+    NativeMethods.DeviceStateChangedCallback onDeviceStateChanged = _ => { };
+    AssertEqual(MaResult.MaSuccess, NativeMethods.AudioInitDevice(context, onStop, onDeviceStateChanged, SampleFormat.F32, 2, 0));
+    AssertEqual(MaResult.MaSuccess, NativeEqualizer.Set(handle, 1, gains, (uint)gains.Length));
+    foreach (var invalid in new[] { -13f, 13f, float.NaN, float.NegativeInfinity, float.PositiveInfinity })
+    {
+        gains[0] = invalid;
+        AssertEqual(MaResult.MaInvalidArgs, NativeEqualizer.Set(handle, 1, gains, (uint)gains.Length));
+    }
+    context.Dispose();
+    GC.KeepAlive(onStop);
+    GC.KeepAlive(onDeviceStateChanged);
 }
 
 static void RecordingFormatValuesMatchNative()
@@ -1134,4 +1186,10 @@ sealed class SlowByteArrayStream : Stream
     public override void SetLength(long value) => throw new NotSupportedException();
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+static class NativeEqualizer
+{
+    [DllImport("libaudio_player", EntryPoint = "audio_set_equalizer", CallingConvention = CallingConvention.Cdecl)]
+    internal static extern MaResult Set(IntPtr context, uint enabled, [In] float[]? gains, uint bandCount);
 }

@@ -9,10 +9,16 @@
 ## 特性
 
 - 🎵 支持常见音频格式（通过 FFmpeg 解码）
+- 🎚️ 支持受支持 PCM 输出格式的实时十段均衡器
 - 📁 多协议支持：本地文件、HTTP流、自定义流
 - ⏯️ 基础播放控制：播放/暂停/停止/跳转
 - ⏲️ 获取播放时长和当前进度
 - 🔧 可扩展的流处理系统（支持自定义数据源）
+
+## 2.4.2 更新
+
+- 新增 `AudioPlayer.SetEqualizer` 实时十段均衡器。
+- Native 依赖升级到 **SimpleAudioPlayer.Native 2.3.2**。
 
 ## 2.4.0 更新
 
@@ -48,7 +54,7 @@
 
 通过 NuGet 安装：
 ```bash
-Install-Package SimpleAudioPlayer -Version 2.4.0
+Install-Package SimpleAudioPlayer -Version 2.4.2
 ```
 
 ## 快速开始
@@ -70,6 +76,16 @@ player.Pause();
 // 进度操作
 var currentTime = player.GetTime();
 player.Seek(30);
+```
+
+## 均衡器
+
+按 `AudioEqualizer.CenterFrequenciesHz` 的频率顺序设置十段增益，单位为 dB，范围为 -12 至 +12。Native 后端当前支持 F32 和 S16 输出；旧版 Native 库或在不支持的格式上启用均衡器会抛出 `NotSupportedException`。
+
+```csharp
+var gainsDb = new float[AudioEqualizer.BandCount];
+gainsDb[3] = 3f; // 250 Hz
+player.SetEqualizer(enabled: true, gainsDb);
 ```
 
 ## 输出设备配置
