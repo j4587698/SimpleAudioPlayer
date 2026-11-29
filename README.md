@@ -6,10 +6,15 @@
 A simple cross-platform audio playback library with **SimpleAudioPlayer.Native (LGPL-2.1+)** backend, supporting multiple audio formats and streaming protocols. 
 ## Features 
 - 🎵 Common audio formats support (via FFmpeg decoding)
+- 🎚️ Real-time 10-band equalizer for supported PCM output formats
 - 📁 Multi-protocol handling: local files, HTTP streams, custom streams
 - ⏯️ Basic playback controls: Play/Stop/Pause/Seek
 - ⏲️ Track duration and progress monitoring
 - 🔧 Extensible stream handling system (custom data sources)
+
+## What's New in 2.4.2
+- Added a real-time 10-band equalizer through `AudioPlayer.SetEqualizer`.
+- Native dependency updated to **SimpleAudioPlayer.Native 2.3.2**.
 
 ## What's New in 2.4.0
 - Added .NET 11 (`net11.0`) target; the package now ships `net8.0`, `net9.0`, `net10.0`, and `net11.0` assets.
@@ -39,7 +44,7 @@ A simple cross-platform audio playback library with **SimpleAudioPlayer.Native (
 ## Installation Via NuGet:
 
 ```bash
-Install-Package SimpleAudioPlayer -Version 2.4.0
+Install-Package SimpleAudioPlayer -Version 2.4.2
 ```
 
 ## Quick Start
@@ -57,6 +62,16 @@ player.Pause();
 // Progress operations
 var currentTime = player.GetTime();
 player.Seek(30);
+```
+
+## Equalizer
+
+Set ten peaking-EQ gains in dB, ordered by `AudioEqualizer.CenterFrequenciesHz`. Gains must be between -12 and +12 dB. The native backend currently supports F32 and S16 output; an unsupported native version or enabling the equalizer on an unsupported format throws `NotSupportedException`.
+
+```csharp
+var gainsDb = new float[AudioEqualizer.BandCount];
+gainsDb[3] = 3f; // 250 Hz
+player.SetEqualizer(enabled: true, gainsDb);
 ```
 
 ## Output Device Configuration
